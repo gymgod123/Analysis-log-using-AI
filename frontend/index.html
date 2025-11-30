@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Security Log Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --bg: #0b1220;
+        --panel: #0f172a;
+        --card: #111827;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --blue: #2563eb;
+        --green: #22c55e;
+        --border: #1f2937;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, Segoe UI, Roboto, Arial;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 12px 40px;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: linear-gradient(to bottom, #0b1220, #0b122000);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 10px 0 0;
+      }
+      .btn {
+        background: #1f2937;
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 8px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .btn.primary {
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      .btn.ghost {
+        background: transparent;
+      }
+      .tags {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 4px 0 10px;
+      }
+      .tag {
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--muted);
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin: 8px 0;
+      }
+      .chat {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .bubble {
+        padding: 10px 12px;
+        border-radius: 12px;
+        line-height: 1.4;
+        white-space: pre-wrap;
+        border: 1px solid var(--border);
+        max-width: 85%;
+      }
+      .me {
+        align-self: flex-end;
+        background: rgba(34, 197, 94, 0.1);
+        border-color: rgba(34, 197, 94, 0.35);
+      }
+      .bot {
+        align-self: flex-start;
+        background: rgba(37, 99, 235, 0.1);
+        border-color: rgba(37, 99, 235, 0.35);
+      }
+      .table-wrap {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th,
+      td {
+        padding: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--card);
+        text-align: left;
+      }
+      tr:hover {
+        background: #0b1220;
+      }
+      .pill {
+        padding: 2px 8px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .rowbtn {
+        padding: 6px 10px;
+        border-radius: 10px;
+        background: var(--blue);
+        color: #fff;
+        border: none;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .footer {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      input[type="text"] {
+        flex: 1;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        outline: none;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .toolbar {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>🔐 Security Log Chat</h1>
+        <div class="toolbar">
+          <button id="toggle-table" class="btn">Ẩn bảng</button>
+          <label class="btn" for="file">📎 Upload CSV</label>
+          <input id="file" type="file" accept=".csv" style="display: none" />
+        </div>
+      </header>
+
+      <div class="tags">
+        <span class="tag">Rule: outside_work_hours</span>
+        <span class="tag">Rule: 5_failed_in_5m</span>
+        <span class="tag" id="mode-tag">Hỏi tự nhiên → SQL → kết quả</span>
+      </div>
+
+      <div id="results" class="panel">
+        <div class="table-wrap">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th style="width: 52px">#</th>
+                <th>Type</th>
+                <th>User</th>
+                <th>IP</th>
+                <th>Time / Range</th>
+                <th>Signals</th>
+                <th style="width: 100px">—</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="chat" class="chat"></div>
+
+      <div class="footer">
+        <input
+          id="msg"
+          type="text"
+          placeholder="Ví dụ: 'Liệt kê 20 user nhiều nhất', 'lọc đăng nhập ngoài giờ', 'sự kiện của user01 ngày 2025-10-01'…"
+        />
+        <button id="send" class="btn primary">Gửi</button>
+      </div>
+      <div class="muted">Backend: <code>http://localhost:8000</code></div>
+    </div>
+
+    <script>
+      const BACKEND = "http://localhost:8000";
+      const chat = document.getElementById("chat");
+      const input = document.getElementById("msg");
+      const sendBtn = document.getElementById("send");
+      const fileInput = document.getElementById("file");
+      const tbody = document.getElementById("tbody");
+      const toggleTableBtn = document.getElementById("toggle-table");
+      const resultsPanel = document.getElementById("results");
+
+      let lastContext = null;
+      let tableVisible = true;
+
+      function addBubble(text, who = "bot") {
+        const div = document.createElement("div");
+        div.className = `bubble ${who}`;
+        div.textContent = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+        return div;
+      }
+
+      async function ask() {
+        const msg = input.value.trim();
+        if (!msg) return;
+        addBubble(msg, "me");
+        input.value = "";
+        input.focus();
+        sendBtn.disabled = true;
+
+        const typing = addBubble("Đang phân tích…", "bot");
+        try {
+          const res = await fetch(`${BACKEND}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg, context: lastContext || {} }),
+          });
+          const data = await res.json();
+          typing.remove();
+          if (!res.ok)
+            addBubble("Lỗi: " + (data.detail || res.statusText), "bot");
+          else addBubble(data.reply || "(Trống)", "bot");
+        } catch (e) {
+          typing.remove();
+          addBubble(
+            "Không kết nối được backend. Hãy chắc chắn backend đang chạy.",
+            "bot"
+          );
+        } finally {
+          sendBtn.disabled = false;
+        }
+      }
+
+      sendBtn.addEventListener("click", ask);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") ask();
+      });
+
+      toggleTableBtn.addEventListener("click", () => {
+        tableVisible = !tableVisible;
+        resultsPanel.classList.toggle("hidden", !tableVisible);
+        toggleTableBtn.textContent = tableVisible ? "Ẩn bảng" : "Hiện bảng";
+      });
+
+      fileInput.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        addBubble("Đang tải & phân tích: " + f.name + " ...", "bot");
+
+        const form = new FormData();
+        form.append("file", f);
+
+        try {
+          const res = await fetch(`${BACKEND}/api/upload`, {
+            method: "POST",
+            body: form,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            addBubble("Upload lỗi: " + (data.detail || res.statusText), "bot");
+            return;
+          }
+          renderAnomalies(data.anomalies || []);
+          // Sử dụng summary thay vì các field rời → fix undefined
+          addBubble(data.summary || "Tệp đã nạp thành công.", "bot");
+        } catch (err) {
+          addBubble("Không gửi được file tới backend.", "bot");
+        }
+      });
+
+      function renderAnomalies(items) {
+        tbody.innerHTML = "";
+        if (!items.length) {
+          addBubble("Không phát hiện bất thường theo rule demo.", "bot");
+          return;
+        }
+        resultsPanel.classList.remove("hidden");
+        toggleTableBtn.textContent = "Ẩn bảng";
+
+        items.forEach((it, idx) => {
+          const tr = document.createElement("tr");
+          const sigs = (it.signals || [])
+            .map((s) => `<span class="pill">${s}</span>`)
+            .join(" ");
+          tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>${it.type || ""}</td>
+      <td>${it.user || ""}</td>
+      <td>${it.ip || ""}</td>
+      <td>${it.time || it.time_range || ""}</td>
+      <td>${sigs}</td>
+      <td><button class="rowbtn">Giải thích</button></td>
+    `;
+          tr.querySelector(".rowbtn").addEventListener("click", () => {
+            lastContext = {
+              user: it.user,
+              ip: it.ip,
+              time: it.time || it.time_range,
+              signals: it.signals || [],
+            };
+            addBubble(
+              `Đã nạp ngữ cảnh (#${idx + 1}): ${it.type} • ${it.user}@${it.ip}`,
+              "bot"
+            );
+            input.value =
+              "Giải thích tại sao dòng này bị đánh dấu bất thường và nên kiểm tra gì tiếp theo?";
+            input.focus();
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      addBubble(
+        "Chào bạn! Hãy Upload file CSV log Windows (có cột timestamp/user/ip/eventid/status).",
+        "bot"
+      );
+    </script>
+  </body>
+</html>
